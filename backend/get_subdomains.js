@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 // Funkcija koristi besplatan servis Security Trails za dohvat subdomena (podomena) za traženu domenu.
 // Ulaz je domena, a izlaz je lista internetskih adresa za tu istu domenu. Internetska adresa = subdomena + domena.
-async function getSubdomains(domain) {
+export async function getSubdomains(domain) {
     try {
         // Ključ je spremljen u API/api_security_trails i stavio sam ga u .gitignore.
         const keyPath = path.join(__dirname, 'APIs', 'api_security_trails');
@@ -47,9 +47,10 @@ async function getSubdomains(domain) {
     }
 }
 
-// Test ispravnosti.
+/* Test ispravnosti.
 (async () => {
     const targetDomain = 'unipu.hr';
     const allDomains = await getSubdomains(targetDomain);
     console.log(allDomains);
 })();
+*/
