@@ -2,7 +2,7 @@ import dns from 'dns/promises';
 
 // Funkcija koristi ugrađeni Node.js DNS modul za mapiranje IP adrese na internetsku adresu.
 // Ulaz: internetska adresa -> izlaz IP adresa. je internetska adresa (npr. 'www.unipu.hr' ili 'unipu.hr'), a izlaz je jedna IPv4 adresa.
-async function getIp(internetAddress) {
+export async function getIp(internetAddress) {
     try {
         // Čišćenje i normalizacija ulaza (u slučaju da ima nepotrebnih znakova).
         const cleanAddress = internetAddress.replace(/^https?:\/\//, '').split('/')[0];
@@ -18,9 +18,10 @@ async function getIp(internetAddress) {
     }
 }
 
-// Test ispravnosti.
+/* Test ispravnosti.
 (async () => {
     const targetAddress = 'www.unipu.hr';
     const ipAddress = await getIp(targetAddress);
     console.log(ipAddress);
 })();
+*/
