@@ -1,61 +1,53 @@
-import { DatabaseSync } from 'node:sqlite';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { MongoClient } from 'mongodb';
 import { getSubdomains } from './get_subdomains.js';
 import { getIp } from './get_ips.js';
 
-// Definiranje __dirname za ES module
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Ulaz: domena, dohvaća sve njezine subdomene, pronalazi njihove IP adrese
-// te sve parove sprema u lokalnu SQLite bazu podataka (tablica dns_mappings).
+// Funkcija kao ulaz prima domenu, dohvaća sve njezine subdomene, pronalazi njihove IP adrese klasičnim DNS prijevodom.
+// Sva mapiranja sprema u MongoDB bazu podataka (kolekcija dns_mappings).
 async function mapAndSaveDns(domain) {
-    // Otvaranje (ili kreiranje) SQLite baze podataka u istoj mapi.
-    const dbPath = path.join(__dirname, 'dns_to_ip_mapping.db');
-    const db = new DatabaseSync(dbPath);
+    // Adresa lokalnog MongoDB servera i naziv baze podataka.
+    // MongoDB sam podigao na zasebnom stroju kroz docker (WSL).
+    // docker run -d -name we-app-mongo -p 27017:27017 mongo:latest
+    const mongoUrl = 'mongodb://localhost:27017';
+    const dbName = 'dns_data'; // naziv baze podataka
+    const client = new MongoClient(mongoUrl);
 
     try {
-        // SQL naredba za kreiranje odgovarajuće tablice.
-        db.exec(`
-            CREATE TABLE IF NOT EXISTS dns_mappings (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                internet_address TEXT NOT NULL,
-                ip_address TEXT NOT NULL
-            )
-        `);
+        // Spajanje na MongoDB server i odabir baze te kolekcije.
+        await client.connect();
+        const db = client.db(dbName);
+        const collection = db.collection('dns_mappings'); // naziv tablice
 
-        // Spremanje svih internetskih adresa (subdomena + glavna domena).
-        const tempInternetAddressList = await getSubdomains(domain);
+        // Dohvaćanje liste svih internetskih adresa i sortiranje abecednim redom.
+        const internetAddressList = (await getSubdomains(domain)).sort();
 
-        const internetAddressList = tempInternetAddressList.toSorted();
-
-        // SQL naredba za upis podataka u tablicu.
-        const insertStmt = db.prepare(`
-            INSERT INTO dns_mappings (internet_address, ip_address)
-            VALUES (?, ?)
-        `);
-
-        // Prijeevod svake internetske adrese, dohvat IP adrese i spremanje u bazu.
+        // Prolazak kroz svaku internetsku adresu, dohvat IP adrese i spremanje dokumenta u bazu.
         for (const internetAddress of internetAddressList) {
             try {
                 const ipAddress = await getIp(internetAddress);
-                insertStmt.run(internetAddress, ipAddress);
-                console.log(`Spremljeno: ${internetAddress} -> ${ipAddress}`);
+
+                // MongoDB automatski generira jedinstveni _id umjesto SQL AUTOINCREMENT id-a.
+                await collection.insertOne({
+                    internet_address: internetAddress,
+                    ip_address: ipAddress
+                });
+                
+                // U konzolu stižu poruke o uspješnosti izvršavanja DNS prijevoda.
+                console.log(`[+]      Prevedeno: ${internetAddress} -> ${ipAddress}`);
             } catch (ipError) {
-                // Ako pojedina subdomena nema aktivan DNS zapis, preskačemo je da ne prekine cijelu petlju.
-                console.warn(`Preskočeno (nema IP): ${internetAddress}`);
+                // Ako pojedina internetska adresa nema prijevoda u IP adresu, preskačem je.
+                console.warn(`[-] Nema prijevoda: ${internetAddress}`);
             }
         }
 
         console.log(`Obrada za domenu ${domain} je završena.`);
 
     } catch (error) {
-        console.error('Greška prilikom obrade i spremanja DNS zapisa:', error.message);
+        console.error('Error u MongoDB-u:', error.message);
         throw error;
     } finally {
-        // Zatvaranje konekcije prema bazi podataka.
-        db.close();
+        // Zatvaranje konekcije prema MongoDB serveru.
+        await client.close();
     }
 }
 
