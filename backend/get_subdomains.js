@@ -29,12 +29,13 @@ export async function getSubdomains(domain) {
             throw new Error(`SecurityTrails API greška: ${response.status} ${response.statusText}`);
         }
 
+        console.log(`Log: | get_subdomains.jr | Slanje upita u SecurityTrails za domenu ${domain}.`)
         const data = await response.json();
 
         // Izgradnja liste internetskih adresa. Točnije, spajanje subdomene i domene.
         const internetAddressList = (data.subdomains || []).map(sub => `${sub}.${domain}`);
-
-        // Dodavanje same domene u listu.
+        console.log(`Log: | get_subdomains.js | ${internetAddressList.length} doddomene duhvaćene za ${domain}.`)
+        // Dodavanje same domene u listu. 
         if (!internetAddressList.includes(domain)) {
             internetAddressList.push(domain);
         }
@@ -42,7 +43,7 @@ export async function getSubdomains(domain) {
         return internetAddressList; // Vraća listu internetskih adresa.
 
     } catch (error) {
-        console.error('Greška prilikom dohvaćanja subdomena:', error.message);
+        console.error('Log: | get_subdomains.js| Greška prilikom dohvaćanja subdomena:', error.message);
         throw error;
     }
 }
